@@ -25,7 +25,6 @@ FILTER = "|".join(
 
 
 def run(arguments, **kwargs):
-    """Run a command from the repository root and preserve its failure status."""
     subprocess.run([str(value) for value in arguments], cwd=ROOT, check=True, **kwargs)
 
 
@@ -34,10 +33,11 @@ def main():
     versions = ET.parse(ROOT / "eng/Version.Details.props").getroot()
     runtime = versions.findtext(".//MicrosoftNETCorePlatformsPackageVersion")
     aspnet = versions.findtext(".//MicrosoftAspNetCoreComponentsSdkAnalyzersPackageVersion")
-    if not runtime or not aspnet:
+    test_host = ET.parse(ROOT / "eng/ManualVersions.props").findtext(".//Net110PackageVersion")
+    if not runtime or not aspnet or not test_host:
         raise RuntimeError("The SDK test runtime versions are absent.")
     run([ROOT / "eng/dotnetup/dotnetup", "runtime", "install",
-         f"runtime@{runtime}", f"aspnetcore@{aspnet}", "--install-path", ROOT / ".dotnet",
+         f"runtime@{runtime}", f"aspnetcore@{aspnet}", f"runtime@{test_host}", "--install-path", ROOT / ".dotnet",
          "--untracked", "--no-progress"])
     run([DOTNET, "build", WATCH_PROJECT, "-c", "Release", "-p:SdkTargetFramework=net10.0", "-v:minimal"])
     run([DOTNET, "build", WATCH_PROJECT, "-c", "Release", "-v:minimal"])
@@ -55,8 +55,6 @@ def main():
         if watch.exists():
             shutil.rmtree(watch)
         shutil.copytree(ROOT / f"artifacts/bin/dotnet-watch/Release/{framework}", watch)
-        # These units use SDK MSBuild and FSharp.Core, plus the freshly built watch assemblies.
-        # Installed application scenarios belong to the separate package acceptance gate.
         environment = dict(os.environ, DOTNET_SDK_ARTIFACTS_DIR=str(artifacts))
         run([DOTNET, "scripts/RunTests.cs", "--", "--project", TEST_PROJECT,
              "--configuration", "Release", "--filter", FILTER], env=environment)
