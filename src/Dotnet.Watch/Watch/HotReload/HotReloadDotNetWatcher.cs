@@ -1341,7 +1341,7 @@ internal sealed class HotReloadDotNetWatcher
                 action = BuildAction.BuildOnly;
             }
 
-            var discovery = TryLoadProjectGraph(targetFramework, cancellationToken);
+            var discovery = TryLoadProjectGraph(targetFramework, device, cancellationToken);
             if (discovery != null)
             {
                 _fsharpPreparation.Prepare(discovery.Graph);

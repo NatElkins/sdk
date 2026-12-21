@@ -347,3 +347,28 @@ internal class ProcessRunner(TimeSpan processCleanupTimeout)
         }
     }
 }
+
+#if !NET11_0_OR_GREATER
+internal static class ProcessExitExtensions
+{
+    // WaitForExitAsync also waits for output pipes that child processes can keep open.
+    internal static async Task WaitForExitStatusAsync(this Process process, CancellationToken cancellationToken = default)
+    {
+        var exited = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        void OnExit(object? sender, EventArgs args) => exited.TrySetResult();
+
+        process.Exited += OnExit;
+        try
+        {
+            if (!process.HasExited)
+            {
+                await exited.Task.WaitAsync(cancellationToken);
+            }
+        }
+        finally
+        {
+            process.Exited -= OnExit;
+        }
+    }
+}
+#endif
